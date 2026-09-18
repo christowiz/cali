@@ -45,9 +45,20 @@ struct CalendarsSettingsView: View {
 
     private func calendarSourceSection(_ source: String, calendars: [EKCalendar]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(source)
-                .font(.system(size: 14, weight: .semibold))
-                .padding(.bottom, 4)
+            HStack(spacing: 10) {
+                Text(source)
+                    .font(.system(size: 14, weight: .semibold))
+
+                Spacer()
+
+                Text("Show")
+                    .frame(width: toggleColumnWidth)
+                Text("Auto-join")
+                    .frame(width: toggleColumnWidth)
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .padding(.bottom, 4)
 
             ForEach(calendars, id: \.calendarIdentifier) { calendar in
                 calendarRow(calendar)
@@ -57,7 +68,10 @@ struct CalendarsSettingsView: View {
     }
 
     private func calendarRow(_ calendar: EKCalendar) -> some View {
-        HStack(spacing: 10) {
+        let id = calendar.calendarIdentifier
+        let isVisible = settings.isCalendarEnabled(id)
+
+        return HStack(spacing: 10) {
             Circle()
                 .fill(Color(cgColor: calendar.cgColor))
                 .frame(width: 10, height: 10)
@@ -68,18 +82,33 @@ struct CalendarsSettingsView: View {
             Spacer()
 
             Toggle("", isOn: Binding(
-                get: { settings.isCalendarEnabled(calendar.calendarIdentifier) },
+                get: { settings.isCalendarEnabled(id) },
                 set: { _ in
-                    settings.toggleCalendar(calendar.calendarIdentifier)
+                    settings.toggleCalendar(id)
                     onCalendarToggled?()
                 }
             ))
             .toggleStyle(.switch)
             .labelsHidden()
             .controlSize(.small)
+            .frame(width: toggleColumnWidth)
+
+            Toggle("", isOn: Binding(
+                get: { settings.isAutoJoinEnabled(forCalendar: id) },
+                set: { _ in settings.toggleAutoJoin(forCalendar: id) }
+            ))
+            .toggleStyle(.switch)
+            .labelsHidden()
+            .controlSize(.small)
+            .frame(width: toggleColumnWidth)
+            .disabled(!isVisible)
+            .opacity(isVisible ? 1 : 0.4)
+            .help("Automatically open this calendar's meetings when they start")
         }
         .padding(.vertical, 4)
     }
+
+    private var toggleColumnWidth: CGFloat { 56 }
 
     // MARK: - Empty State
 

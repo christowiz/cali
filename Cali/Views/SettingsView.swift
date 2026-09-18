@@ -21,7 +21,10 @@ struct SettingsView: View {
             Group {
                 switch selectedTab {
                 case .preferences:
-                    PreferencesSettingsView(settings: viewModel.settings)
+                    PreferencesSettingsView(
+                        settings: viewModel.settings,
+                        onOpenCalendars: { selectedTab = .calendars }
+                    )
                 case .calendar:
                     CalendarSettingsView(settings: viewModel.settings)
                 case .menubar:

@@ -13,6 +13,7 @@ struct CalendarEvent: Identifiable {
     let endDate: Date
     let calendarColor: CGColor?
     let calendarTitle: String
+    let calendarID: String
     let location: String?
     let notes: String?
     let url: URL?
@@ -40,6 +41,7 @@ struct CalendarEvent: Identifiable {
         self.endDate = ekEvent.endDate
         self.calendarColor = ekEvent.calendar.cgColor
         self.calendarTitle = ekEvent.calendar.title
+        self.calendarID = ekEvent.calendar.calendarIdentifier
         self.location = ekEvent.location
         self.notes = ekEvent.notes
         self.url = ekEvent.url

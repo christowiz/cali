@@ -51,6 +51,22 @@ final class AppSettings {
         }
     }
 
+    /// Calendars opted *out* while `autoJoinEnabled` is on.
+    var autoJoinDisabledCalendarIDs: Set<String> {
+        didSet {
+            UserDefaults.standard.set(
+                Array(autoJoinDisabledCalendarIDs), forKey: "autoJoinDisabledCalendarIDs")
+        }
+    }
+
+    /// Calendars opted *in* while `autoJoinEnabled` is off.
+    var autoJoinEnabledCalendarIDs: Set<String> {
+        didSet {
+            UserDefaults.standard.set(
+                Array(autoJoinEnabledCalendarIDs), forKey: "autoJoinEnabledCalendarIDs")
+        }
+    }
+
     // MARK: - Init
 
     init() {
@@ -75,6 +91,12 @@ final class AppSettings {
 
         let savedIDs = defaults.stringArray(forKey: "disabledCalendarIDs") ?? []
         self.disabledCalendarIDs = Set(savedIDs)
+
+        let savedAutoJoinOffIDs = defaults.stringArray(forKey: "autoJoinDisabledCalendarIDs") ?? []
+        self.autoJoinDisabledCalendarIDs = Set(savedAutoJoinOffIDs)
+
+        let savedAutoJoinOnIDs = defaults.stringArray(forKey: "autoJoinEnabledCalendarIDs") ?? []
+        self.autoJoinEnabledCalendarIDs = Set(savedAutoJoinOnIDs)
     }
 
     // MARK: - Login Item
@@ -107,6 +129,29 @@ final class AppSettings {
             disabledCalendarIDs.remove(calendarID)
         } else {
             disabledCalendarIDs.insert(calendarID)
+        }
+    }
+
+    /// `autoJoinEnabled` is the default for every calendar; each calendar may override it.
+    func isAutoJoinEnabled(forCalendar calendarID: String) -> Bool {
+        autoJoinEnabled
+            ? !autoJoinDisabledCalendarIDs.contains(calendarID)
+            : autoJoinEnabledCalendarIDs.contains(calendarID)
+    }
+
+    func toggleAutoJoin(forCalendar calendarID: String) {
+        if autoJoinEnabled {
+            if autoJoinDisabledCalendarIDs.contains(calendarID) {
+                autoJoinDisabledCalendarIDs.remove(calendarID)
+            } else {
+                autoJoinDisabledCalendarIDs.insert(calendarID)
+            }
+        } else {
+            if autoJoinEnabledCalendarIDs.contains(calendarID) {
+                autoJoinEnabledCalendarIDs.remove(calendarID)
+            } else {
+                autoJoinEnabledCalendarIDs.insert(calendarID)
+            }
         }
     }
 }

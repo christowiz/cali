@@ -7,6 +7,7 @@ import SwiftUI
 
 struct PreferencesSettingsView: View {
     @Bindable var settings: AppSettings
+    var onOpenCalendars: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -48,9 +49,16 @@ struct PreferencesSettingsView: View {
                                         .strokeBorder(.secondary.opacity(0.5), lineWidth: 1)
                                 )
                         }
-                        Text("Automatically open all meetings in the browser when they start")
+                        Text("Automatically open meetings in the browser when they start")
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
+
+                        Button("Configure individual calendars") {
+                            onOpenCalendars?()
+                        }
+                        .buttonStyle(.link)
+                        .font(.system(size: 11))
+                        .padding(.top, 2)
                     }
                 }
             } control: {

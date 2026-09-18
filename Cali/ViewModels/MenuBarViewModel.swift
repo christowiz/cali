@@ -371,11 +371,13 @@ final class MenuBarViewModel {
     }
 
     private func checkAutoJoin() {
-        guard settings.autoJoinEnabled else { return }
-
         let now = Date()
         let candidates = cachedTodayEvents
-            .filter { $0.meetingLink != nil && !autoJoinedEventIDs.contains($0.id) }
+            .filter {
+                $0.meetingLink != nil
+                    && !autoJoinedEventIDs.contains($0.id)
+                    && settings.isAutoJoinEnabled(forCalendar: $0.calendarID)
+            }
 
         for event in candidates {
             let timeUntilStart = event.startDate.timeIntervalSince(now)
