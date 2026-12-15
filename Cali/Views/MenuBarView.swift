@@ -24,29 +24,14 @@ struct MenuBarView: View {
 
             Divider().opacity(0.3)
 
-            if viewModel.calendarService.authorizationStatus != .fullAccess {
-                PermissionView(
-                    onOpenSettings: { viewModel.openCalendarSettings() },
-                    onRetry: { await viewModel.start() }
-                )
-            } else if viewModel.timedEvents.isEmpty && viewModel.allDayEvents.isEmpty {
-                EmptyStateView()
-            } else {
-                if !viewModel.allDayEvents.isEmpty {
-                    allDayBanner
-                    Divider().opacity(0.3)
-                }
+            viewModeSelector
 
-                CalendarTimelineView(
-                    events: viewModel.timedEvents,
-                    currentDate: viewModel.currentDate,
-                    selectedDate: viewModel.selectedDate,
-                    earliestHour: Int(viewModel.settings.earliestVisibleHour),
-                    latestHour: Int(viewModel.settings.latestVisibleHour),
-                    onJoin: { event in viewModel.joinMeeting(event) }
-                )
-                .layoutPriority(1)
-            }
+            Divider().opacity(0.3)
+
+            mainContent
+                // Fill the leftover height so short states (empty, permission) sit at the top
+                // instead of the whole panel being vertically centered.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
             Divider().opacity(0.3)
 
@@ -60,6 +45,50 @@ struct MenuBarView: View {
         .background(PanelResizer())
         .task {
             await viewModel.start()
+        }
+    }
+
+    // MARK: - Main Content
+
+    @ViewBuilder
+    private var mainContent: some View {
+        VStack(spacing: 0) {
+            if viewModel.calendarService.authorizationStatus != .fullAccess {
+                PermissionView(
+                    onOpenSettings: { viewModel.openCalendarSettings() },
+                    onRetry: { await viewModel.start() }
+                )
+            } else if viewModel.timedEvents.isEmpty && viewModel.allDayEvents.isEmpty {
+                EmptyStateView()
+            } else {
+                if !viewModel.allDayEvents.isEmpty {
+                    allDayBanner
+                    Divider().opacity(0.3)
+                }
+
+                switch viewModel.settings.eventViewMode {
+                case .timeline:
+                    CalendarTimelineView(
+                        events: viewModel.timedEvents,
+                        currentDate: viewModel.currentDate,
+                        selectedDate: viewModel.selectedDate,
+                        workStartHour: Int(viewModel.settings.earliestVisibleHour),
+                        workEndHour: Int(viewModel.settings.latestVisibleHour),
+                        scrollToNow: viewModel.settings.scrollToNowOnOpen,
+                        onJoin: { event in viewModel.joinMeeting(event) }
+                    )
+                    .layoutPriority(1)
+                case .list:
+                    EventListView(
+                        events: viewModel.timedEvents,
+                        currentDate: viewModel.currentDate,
+                        selectedDate: viewModel.selectedDate,
+                        scrollToNow: viewModel.settings.scrollToNowOnOpen,
+                        onJoin: { event in viewModel.joinMeeting(event) }
+                    )
+                    .layoutPriority(1)
+                }
+            }
         }
     }
 
@@ -119,16 +148,6 @@ struct MenuBarView: View {
             Spacer()
 
             HStack(spacing: 4) {
-                Button(action: { viewModel.refresh() }) {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .frame(width: 26, height: 26)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Refresh calendars")
-
                 Button(action: { viewModel.navigateDay(by: -1) }) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 11, weight: .semibold))
@@ -162,6 +181,47 @@ struct MenuBarView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        // Overlay keeps the day name centered on the panel regardless of the date or button widths.
+        .overlay {
+            Text(viewModel.headerDayNameString)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+                .allowsHitTesting(false)
+        }
+    }
+
+    // MARK: - View Mode Selector
+
+    private var viewModeSelector: some View {
+        HStack(spacing: 0) {
+            viewModeSegment(.timeline, title: "Timeline", icon: "calendar.day.timeline.left")
+
+            Rectangle()
+                .fill(Color.white.opacity(0.1))
+                .frame(width: 0.5)
+
+            viewModeSegment(.list, title: "List", icon: "list.bullet")
+        }
+        .frame(height: 30)
+    }
+
+    private func viewModeSegment(_ mode: EventViewMode, title: String, icon: String) -> some View {
+        let isSelected = viewModel.settings.eventViewMode == mode
+
+        return Button(action: { viewModel.settings.eventViewMode = mode }) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+            }
+            .foregroundStyle(.white.opacity(isSelected ? 0.9 : 0.4))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(isSelected ? Color.white.opacity(0.08) : Color.clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Show as \(title.lowercased())")
     }
 
     // MARK: - All Day Banner
@@ -199,6 +259,14 @@ struct MenuBarView: View {
             .buttonStyle(.plain)
 
             Spacer()
+
+            Button(action: { viewModel.refresh() }) {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.4))
+            }
+            .buttonStyle(.plain)
+            .help("Refresh calendars")
 
             Button(action: {
                 viewModel.activateApp()

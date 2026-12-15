@@ -40,29 +40,28 @@ final class MenuBarViewModel {
         Calendar.current.isDateInToday(selectedDate)
     }
 
-    var headerDateString: String {
+    var headerDayNameString: String {
         let cal = Calendar.current
-        let formatter = DateFormatter()
-
-        let dayLabel: String
+        
+        var dayLabel: String = ""
+        
         if cal.isDateInToday(selectedDate) {
             dayLabel = "Today"
-        } else if cal.isDateInTomorrow(selectedDate) {
-            dayLabel = "Tomorrow"
-        } else if cal.isDateInYesterday(selectedDate) {
-            dayLabel = "Yesterday"
-        } else {
-            formatter.dateFormat = "EEEE"
-            dayLabel = formatter.string(from: selectedDate)
         }
 
-        formatter.dateFormat = "MMM d"
-        let dateStr = formatter.string(from: selectedDate)
-        let daysInMonth = cal.range(of: .day, in: .month, for: selectedDate)?.count ?? 30
-
-        return "\(dayLabel) - \(dateStr) of \(daysInMonth)"
+        return "\(dayLabel)"
     }
 
+    
+    var headerDateString: String {
+        let formatter = DateFormatter()
+        
+        formatter.dateFormat = "MMM dd, yyyy"
+        let dateStr = formatter.string(from: selectedDate)
+        
+        return "\(dateStr)"
+    }
+        
     // MARK: - Private
 
     private var hasStarted = false

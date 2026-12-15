@@ -6,6 +6,11 @@
 import Foundation
 import ServiceManagement
 
+enum EventViewMode: String {
+    case timeline
+    case list
+}
+
 @Observable
 final class AppSettings {
 
@@ -27,6 +32,15 @@ final class AppSettings {
 
     var latestVisibleHour: Double {
         didSet { UserDefaults.standard.set(latestVisibleHour, forKey: "latestVisibleHour") }
+    }
+
+    /// Scroll the panel to the current time (or first event) when it opens or the day changes.
+    var scrollToNowOnOpen: Bool {
+        didSet { UserDefaults.standard.set(scrollToNowOnOpen, forKey: "scrollToNowOnOpen") }
+    }
+
+    var eventViewMode: EventViewMode {
+        didSet { UserDefaults.standard.set(eventViewMode.rawValue, forKey: "eventViewMode") }
     }
 
     // MARK: - Menu Bar
@@ -76,6 +90,8 @@ final class AppSettings {
             "autoJoinEnabled": true,
             "earliestVisibleHour": 8.0,
             "latestVisibleHour": 20.0,
+            "scrollToNowOnOpen": false,
+            "eventViewMode": EventViewMode.timeline.rawValue,
             "showEventTitle": true,
             "maxEventTitleLength": 10,
             "showSeconds": false,
@@ -85,6 +101,9 @@ final class AppSettings {
         self.launchAtLogin = SMAppService.mainApp.status == .enabled
         self.earliestVisibleHour = defaults.double(forKey: "earliestVisibleHour")
         self.latestVisibleHour = defaults.double(forKey: "latestVisibleHour")
+        self.scrollToNowOnOpen = defaults.bool(forKey: "scrollToNowOnOpen")
+        self.eventViewMode =
+            EventViewMode(rawValue: defaults.string(forKey: "eventViewMode") ?? "") ?? .timeline
         self.showEventTitle = defaults.bool(forKey: "showEventTitle")
         self.maxEventTitleLength = defaults.integer(forKey: "maxEventTitleLength")
         self.showSeconds = defaults.bool(forKey: "showSeconds")

@@ -9,8 +9,10 @@ struct CalendarTimelineView: View {
     let events: [CalendarEvent]
     let currentDate: Date
     let selectedDate: Date
-    let earliestHour: Int
-    let latestHour: Int
+    /// Configured work hours. The timeline expands beyond them to fit events; hours outside are shaded.
+    let workStartHour: Int
+    let workEndHour: Int
+    let scrollToNow: Bool
     let onJoin: (CalendarEvent) -> Void
 
     @State private var selectedEvent: CalendarEvent?
@@ -22,16 +24,44 @@ struct CalendarTimelineView: View {
     private let columnGap: CGFloat = 3
     private let detailCardEstimatedHeight: CGFloat = 220
     private let topPadding: CGFloat = 10
+    private let minBlockHeight: CGFloat = 28
+
+    // MARK: - Visible Range
+
+    private var dayStart: Date {
+        Calendar.current.startOfDay(for: selectedDate)
+    }
+
+    /// Hours since the start of the selected day, clamped to 0...24 so events that cross midnight stay on screen.
+    private func hourOffset(for date: Date) -> Double {
+        let calendar = Calendar.current
+        if date <= dayStart { return 0 }
+        guard let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) else { return 24 }
+        if date >= nextDay { return 24 }
+        let hour = calendar.component(.hour, from: date)
+        let minute = calendar.component(.minute, from: date)
+        return Double(hour) + Double(minute) / 60.0
+    }
+
+    private var effectiveStartHour: Int {
+        let firstEvent = events.map { hourOffset(for: $0.startDate) }.min() ?? Double(workStartHour)
+        return max(0, min(workStartHour, Int(firstEvent.rounded(.down))))
+    }
+
+    private var effectiveEndHour: Int {
+        let lastEvent = events.map { hourOffset(for: $0.endDate) }.max() ?? Double(workEndHour)
+        let end = min(24, max(workEndHour, Int(lastEvent.rounded(.up))))
+        return max(end, effectiveStartHour + 1)
+    }
 
     private var totalHeight: CGFloat {
-        CGFloat(latestHour - earliestHour) * hourHeight + topPadding
+        CGFloat(effectiveEndHour - effectiveStartHour) * hourHeight + topPadding
     }
 
     /// Extra space at the bottom when a card is shown near the end of the timeline.
     private var bottomPadding: CGFloat {
         guard let selected = selectedEvent else { return 0 }
-        let blockHeight = max(CGFloat(selected.durationInHours) * hourHeight, 28)
-        let cardTop = yPosition(for: selected.startDate) + blockHeight
+        let cardTop = yPosition(for: selected.startDate) + blockHeight(for: selected)
         let remaining = totalHeight - cardTop
         return max(detailCardEstimatedHeight - remaining + 16, 0)
     }
@@ -66,6 +96,7 @@ struct CalendarTimelineView: View {
             }
             .onChange(of: selectedDate) {
                 selectedEvent = nil
+                scrollToRelevantPosition(proxy: proxy)
             }
         }
     }
@@ -74,13 +105,15 @@ struct CalendarTimelineView: View {
 
     private var hourGrid: some View {
         VStack(spacing: 0) {
-            Color.clear.frame(height: 10)
+            Color.clear.frame(height: topPadding)
 
-            ForEach(earliestHour..<latestHour, id: \.self) { hour in
+            ForEach(effectiveStartHour..<effectiveEndHour, id: \.self) { hour in
+                let isOffHours = hour < workStartHour || hour >= workEndHour
+
                 HStack(alignment: .top, spacing: 0) {
                     Text(hourLabel(hour))
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .foregroundStyle(.white.opacity(isOffHours ? 0.2 : 0.35))
                         .frame(width: timeColumnWidth, alignment: .trailing)
                         .padding(.trailing, 8)
                         .offset(y: -7)
@@ -91,8 +124,10 @@ struct CalendarTimelineView: View {
                             .frame(height: 0.5)
                         Spacer()
                     }
+                    .background(isOffHours ? Color.black.opacity(0.25) : Color.clear)
                 }
                 .frame(height: hourHeight)
+                .id(hour)
             }
 
             // Extra space for detail card overflow
@@ -123,26 +158,25 @@ struct CalendarTimelineView: View {
                 let layout = layouts[event.id] ?? OverlapLayout.LayoutInfo(column: 0, totalColumns: 1)
                 let colWidth = availableWidth / CGFloat(layout.totalColumns)
                 let blockWidth = colWidth - columnGap
-                let blockHeight = max(CGFloat(event.durationInHours) * hourHeight, 28)
+                let height = blockHeight(for: event)
 
                 let xCenter = timeColumnWidth + contentLeading
                     + CGFloat(layout.column) * colWidth
                     + blockWidth / 2
-                let yCenter = yPosition(for: event.startDate) + blockHeight / 2
+                let yCenter = yPosition(for: event.startDate) + height / 2
 
                 EventBlockView(event: event) {
                     withAnimation(.easeInOut(duration: 0.15)) {
                         selectedEvent = selectedEvent?.id == event.id ? nil : event
                     }
                 }
-                .frame(width: blockWidth, height: blockHeight)
+                .frame(width: blockWidth, height: height)
                 .position(x: xCenter, y: yCenter)
             }
 
             // Inline detail card below the selected event
             if let selected = selectedEvent {
-                let blockHeight = max(CGFloat(selected.durationInHours) * hourHeight, 28)
-                let cardTop = yPosition(for: selected.startDate) + blockHeight + 6
+                let cardTop = yPosition(for: selected.startDate) + blockHeight(for: selected) + 6
 
                 VStack(spacing: 0) {
                     Color.clear.frame(height: cardTop)
@@ -180,11 +214,14 @@ struct CalendarTimelineView: View {
     // MARK: - Position Calculations
 
     private func yPosition(for date: Date) -> CGFloat {
-        let calendar = Calendar.current
-        let hour = calendar.component(.hour, from: date)
-        let minute = calendar.component(.minute, from: date)
-        let hourOffset = CGFloat(hour - earliestHour) + CGFloat(minute) / 60.0
-        return topPadding + hourOffset * hourHeight
+        let offset = hourOffset(for: date) - Double(effectiveStartHour)
+        return topPadding + CGFloat(offset) * hourHeight
+    }
+
+    /// Height of the visible part of an event within the selected day.
+    private func blockHeight(for event: CalendarEvent) -> CGFloat {
+        let hours = hourOffset(for: event.endDate) - hourOffset(for: event.startDate)
+        return max(CGFloat(hours) * hourHeight, minBlockHeight)
     }
 
     private var currentTimeYPosition: CGFloat {
@@ -194,13 +231,32 @@ struct CalendarTimelineView: View {
     // MARK: - Helpers
 
     private func hourLabel(_ hour: Int) -> String {
-        let period = hour >= 12 ? "PM" : "AM"
-        let displayHour = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour)
+        let normalized = hour % 24
+        let period = normalized >= 12 ? "PM" : "AM"
+        let displayHour = normalized == 0 ? 12 : (normalized > 12 ? normalized - 12 : normalized)
         return "\(displayHour) \(period)"
     }
 
     private func scrollToRelevantPosition(proxy: ScrollViewProxy) {
-        proxy.scrollTo("timeline", anchor: .top)
+        guard scrollToNow else {
+            proxy.scrollTo("timeline", anchor: .top)
+            return
+        }
+
+        let anchorHour: Int
+        if isToday {
+            anchorHour = Int(hourOffset(for: currentDate)) - 1
+        } else if let first = events.map({ hourOffset(for: $0.startDate) }).min() {
+            anchorHour = Int(first) - 1
+        } else {
+            anchorHour = workStartHour
+        }
+
+        let target = min(max(anchorHour, effectiveStartHour), effectiveEndHour - 1)
+        // Defer so the grid has laid out before scrolling.
+        DispatchQueue.main.async {
+            proxy.scrollTo(target, anchor: .top)
+        }
     }
 }
 

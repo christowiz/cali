@@ -14,12 +14,12 @@ struct CalendarSettingsView: View {
                 .font(.system(size: 24, weight: .bold))
                 .padding(.bottom, 24)
 
-            // Earliest Visible Hour
+            // Work day start
             VStack(alignment: .leading, spacing: 8) {
-                Text("Earliest Visible Hour")
+                Text("Work Day Starts")
                     .font(.system(size: 13, weight: .semibold))
 
-                Text("Slider determines hours to show in the calendar.\nValue is in 24 hour format, eg: 0 = 12am and 17 = 5pm")
+                Text("Start of your work hours. Events outside work hours still show, on shaded rows.\nValue is in 24 hour format, eg: 0 = 12am and 17 = 5pm")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
 
@@ -53,12 +53,12 @@ struct CalendarSettingsView: View {
             }
             .padding(.bottom, 28)
 
-            // Latest Visible Hour
+            // Work day end
             VStack(alignment: .leading, spacing: 8) {
-                Text("Latest Visible Hour")
+                Text("Work Day Ends")
                     .font(.system(size: 13, weight: .semibold))
 
-                Text("Determines hours to show in the calendar.\nValue is in 24 hour format, eg: 0 = 12am and 17 = 5pm")
+                Text("End of your work hours. The calendar expands past this to fit later events.\nValue is in 24 hour format, eg: 0 = 12am and 17 = 5pm")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
 
@@ -89,6 +89,25 @@ struct CalendarSettingsView: View {
                         .font(.system(size: 10))
                         .foregroundStyle(.tertiary)
                 }
+            }
+            .padding(.bottom, 28)
+
+            // Scroll to now
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Scroll to current time when opening")
+                        .font(.system(size: 13, weight: .semibold))
+
+                    Text("Today opens about an hour before now. Other days open just before the first event.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Toggle("", isOn: $settings.scrollToNowOnOpen)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
             }
 
             Spacer()
